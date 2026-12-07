@@ -167,10 +167,10 @@ copyright and attribution notices.
 **Attribution Notice.** This project incorporates modified code from X Lossless
 Decoder (XLD), copyright 2006–2025 tmkk. The CDDA backend, ripper, Secure Ripper
 engine, track validator, AccurateRip lookup and record parser, and TOC identifier
-algorithm were adapted from XLD SVN revision 652 for use as a standalone library.
+algorithm were adapted from XLD SVN revision 663 for use as a standalone library.
 
 ```sh
-svn checkout -r 652 https://svn.code.sf.net/p/xld/code/trunk/ xld-code
+svn checkout -r 663 https://svn.code.sf.net/p/xld/code/trunk/ xld-code
 ```
 
 The [AccurateRip third-party access terms](https://www.accuraterip.com/3rdparty-access.htm)
