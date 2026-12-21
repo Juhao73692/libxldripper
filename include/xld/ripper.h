@@ -83,8 +83,8 @@ typedef struct {
     uint32_t c2_policy;
     int32_t read_offset_frames; /* added to the physical read position, [-8192, 8192] */
     uint32_t max_retries;      /* XLD engine retry limit, [0, 100] */
-    uint32_t speed_control;    /* 1 enables XLD adaptive speed and cap */
-    uint32_t max_speed_x;      /* 0 selects drive maximum, otherwise [1, 52] */
+    uint32_t speed_control;    /* 1 enables XLD adaptive speed and a soft limit */
+    uint32_t max_speed_x;      /* 0 requests maximum, 1..52 is a soft limit in multiples of 1x. */
 } xld_ripper_options;
 
 typedef struct {

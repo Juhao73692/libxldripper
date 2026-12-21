@@ -32,7 +32,7 @@ static void usage(FILE *file)
           "  --retries N         Secure retry limit (default 20)\n"
           "  --burst             Use XLD Burst mode (default XLD Secure)\n"
           "  --c2                Require C2 pointer support in Secure mode\n"
-          "  --speed X           Allow adaptive speed and set cap (0 for maximum)\n"
+          "  --speed X           Request a soft speed limit (1..52x, 0 for maximum)\n"
           "  --accuraterip FILE  Use caller-supplied dBAR records for this disc\n"
           "  --accuraterip-online  Query the official database for this disc\n"
           "\n"

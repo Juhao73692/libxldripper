@@ -89,6 +89,18 @@ version component. `xld_ripper_version` returns the library release as a string.
   records against the disc TOC. The calling application manages metadata lookup
   and audio file encoding.
 
+### Drive speed
+
+By default the library leaves the drive speed alone. With `speed_control = 1`,
+`max_speed_x` (CLI `--speed X`) requests the drive maximum at 0 or a **soft
+limit** of 1–52×. Firmware can select a higher or lower speed. For example,
+a drive may choose 10× for a 4× request. The selected setting does not
+predict extraction throughput.
+
+After each extraction, including cancellation, the library tries to restore
+the previous drive setting. A zero `speed_errno` does not guarantee that
+the drive honored either request.
+
 ### Online AccurateRip lookup
 
 To look up the disc after reading its TOC, pass a copy of its

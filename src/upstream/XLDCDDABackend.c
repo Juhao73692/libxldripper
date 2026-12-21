@@ -232,11 +232,50 @@ int xld_cdda_speed_begin(xld_cdread_t *disc, int max_speed)
     return xld_cdda_speed_set(disc, -1) ? disc->speed_errno : 0;
 }
 
+// Some drives report N * 176.4 kB/s but select the next faster step for
+// requests above N * 176. Only translate whole-X reports (floor or ceiling).
+static uint16_t restore_request(uint16_t reported)
+{
+    // Work in tenths of kB/s so both 2822 and 2823 represent 16x.
+    const int unit = 1764;
+    int x = (reported * 10 + unit / 2) / unit;
+    if (x < 1 || x > 52 || abs(reported * 10 - x * unit) >= 10) return reported;
+    return (uint16_t)(x * kCDSpeedMin);
+}
+
+enum { SPEED_POLL_US = 50000, SPEED_POLL_COUNT = 3 };
+
+// A drive can briefly report its previous setting. Require two matching
+// samples before skipping a write. Readback is advisory, including on error.
+static int speed_matches(xld_cdread_t *disc, uint16_t target)
+{
+    uint16_t current;
+    if (ioctl(disc->fd, DKIOCCDGETSPEED, &current) < 0 || current != target) return 0;
+    usleep(SPEED_POLL_US);
+    return ioctl(disc->fd, DKIOCCDGETSPEED, &current) == 0 && current == target;
+}
+
 int xld_cdda_speed_end(xld_cdread_t *disc)
 {
     if (!disc->speed_control) return 0;
     disc->speed_control = 0;
-    if (ioctl(disc->fd, DKIOCCDSETSPEED, &disc->original_speed) < 0) return errno;
+    uint16_t original = disc->original_speed;
+    if (speed_matches(disc, original)) return disc->speed_errno;
+
+    uint16_t request = restore_request(original);
+    if (ioctl(disc->fd, DKIOCCDSETSPEED, &request) < 0) return errno;
+
+    // Only try the higher raw value if the drive consistently undershoots.
+    // Replaying it on an overshoot can push the drive up yet another step.
+    if (request < original) {
+        for (int i = 0; i < SPEED_POLL_COUNT; ++i) {
+            uint16_t current;
+            usleep(SPEED_POLL_US);
+            if (ioctl(disc->fd, DKIOCCDGETSPEED, &current) < 0 || current >= original)
+                return disc->speed_errno;
+        }
+        if (ioctl(disc->fd, DKIOCCDSETSPEED, &original) < 0) return errno;
+    }
     return disc->speed_errno;
 }
 
