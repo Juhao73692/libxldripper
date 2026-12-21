@@ -5,7 +5,7 @@ the XLD Secure Ripper. Its C interface exposes optical drive enumeration,
 disc and track layout, synchronous PCM extraction, read diagnostics, and
 local or online AccurateRip verification.
 
-Documentation covers release **0.1.2** and C ABI **0.1.0**. Read the
+Documentation covers release **0.1.3** and C ABI **0.1.0**. Read the
 English and Simplified Chinese API reference and examples in the
 [online documentation](https://juhao73692.github.io/libxldripper/).
 The [C interface specification](docs/api.md) defines the function
@@ -47,7 +47,7 @@ target is `libxldripper::ripper-static`, which propagates the macOS framework
 dependencies.
 
 ```cmake
-find_package(libxldripper 0.1.2 CONFIG REQUIRED)
+find_package(libxldripper 0.1.3 CONFIG REQUIRED)
 add_executable(rip_stdout rip_stdout.c)
 target_link_libraries(rip_stdout PRIVATE libxldripper::ripper)
 ```
@@ -79,8 +79,9 @@ limit** of 1–52×. Firmware can select a higher or lower speed. For example,
 a drive may choose 10× for a 4× request. The selected setting does not
 predict extraction throughput.
 
-After each extraction, including cancellation, the library tries to restore
-the previous drive setting. A zero `speed_errno` does not guarantee that
+When speed control is enabled, the library tries to restore the original
+setting after extraction, cancellation, or failure. It skips the write if
+two consecutive readings confirm the original setting. A zero `speed_errno` does not guarantee that
 the drive honored either request.
 
 ### Online AccurateRip
@@ -190,7 +191,7 @@ lists OSL-3.0 at the project level. [X Lossless Decoder](https://sourceforge.net
 **Attribution Notice.** This project incorporates modified code from X Lossless
 Decoder (XLD), copyright 2006–2025 tmkk. The CDDA backend, ripper, Secure Ripper
 engine, track validator, AccurateRip lookup and record parser, and TOC identifier
-algorithm were adapted for use as a standalone library. The 0.1.2 release
+algorithm were adapted for use as a standalone library. The 0.1.3 release
 incorporates updates through XLD SVN revision 663.
 
 ```sh

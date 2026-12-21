@@ -1,6 +1,6 @@
 # libxldripper C 接口规范
 
-适用于 macOS 上的发行版 **0.1.2** 和公开 C ABI **0.1.0**。声明见 `<xld/ripper.h>`。
+适用于 macOS 上的发行版 **0.1.3** 和公开 C ABI **0.1.0**。声明见 `<xld/ripper.h>`。
 
 ## 1 范围与约定
 
@@ -28,7 +28,7 @@ ABI 包含 §7 至 §12 定义的 24 个 C 函数符号。Mach-O 符号名按 Da
 
 字段偏移从结构体起点以字节计。FFI 声明应采用原生对齐，提供完整结构体大小。填充字节的值未规定。匿名枚举用作整数常量。参数、返回值和字段以声明中的整数类型传递。库写入的布尔字段取 `0` 或 `1`。
 
-动态库的安装名为 `@rpath/libxldripper.0.1.0.dylib`，Mach-O 兼容版本为 `0.1.0`，当前版本为 `0.1.2`。`libxldripper.dylib` 经 ABI 版本名链接至 `libxldripper.0.1.2.dylib`。可选静态归档为 `libxldripper.a`，其 CMake 导入目标传递 Foundation、IOKit 和 CoreFoundation 链接依赖。
+动态库的安装名为 `@rpath/libxldripper.0.1.0.dylib`，Mach-O 兼容版本为 `0.1.0`，当前版本为 `0.1.3`。`libxldripper.dylib` 经 ABI 版本名链接至 `libxldripper.0.1.3.dylib`。可选静态归档为 `libxldripper.a`，其 CMake 导入目标传递 Foundation、IOKit 和 CoreFoundation 链接依赖。
 
 `<xld/ripper_version.h>` 中的 `XLD_RIPPER_API_VERSION` 和 `xld_ripper_api_version` 的返回值按 `(major << 16) | (minor << 8) | patch` 编码 ABI。每个分量占 8 位，最高字节为零。本 ABI 的值是 `0x000100u`。`xld_ripper_version` 报告独立的发行版本。CMake 包按 `SameMinorVersion` 匹配发行版本，主版本和次版本应一致，安装版本应至少达到请求版本。
 
@@ -173,6 +173,8 @@ Secure 的重试参数可应用在每个扇区的多个引擎循环。两种模�
 
 若已取得原速度，库会在提取结束、取消或出错时尝试恢复。读取或设置初始速度失败会阻止 PCM 输出。后续调速失败可以与完整 PCM 同时出现。仅回报速度与请求值不一致不会设置 `speed_errno`，也不会导致提取失败。
 
+恢复时，若连续两次读数均为原速度，库会跳过写入。若原读数是整倍速取整后的值，例如 16× 对应的 2822 或 2823 kB/s，库先请求相应的倍速档位。仅当随后三次读数均低于原速度时，库才会用较高的原始值重试。恢复期间的回读失败本身不会设置 `speed_errno`。
+
 ### 6.5 `xld_ripper_progress`
 
 | 字段 | 类型 | 偏移 | 含义 |
@@ -227,7 +229,7 @@ Secure 的重试参数可应用在每个扇区的多个引擎循环。两种模�
 
 {{synopsis}}
 
-**返回。** 非空、以空字符结尾的 `major.minor.patch` 格式发行版本字符串。本版为 `"0.1.2"`。内存由库持有，在库载入期间有效，调用者应按只读处理。
+**返回。** 非空、以空字符结尾的 `major.minor.patch` 格式发行版本字符串。本版为 `"0.1.3"`。内存由库持有，在库载入期间有效，调用者应按只读处理。
 
 ### 7.3 `xld_ripper_status_string`
 

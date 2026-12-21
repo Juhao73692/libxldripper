@@ -1,6 +1,6 @@
 # libxldripper C interface specification
 
-This specification describes libxldripper release **0.1.2** and its public
+This specification describes libxldripper release **0.1.3** and its public
 C ABI **0.1.0** on macOS. The declarations are in `<xld/ripper.h>`. Build and
 installation instructions are in the [README](../README.md).
 
@@ -82,7 +82,7 @@ shall provide the full object, even if it only uses some members.
 
 The installed shared library has install name
 `@rpath/libxldripper.0.1.0.dylib`, Mach-O compatibility version `0.1.0`, and
-current version `0.1.2`. The file `libxldripper.0.1.2.dylib` is reachable
+current version `0.1.3`. The file `libxldripper.0.1.3.dylib` is reachable
 through `libxldripper.0.1.0.dylib` and `libxldripper.dylib`. The optional
 static archive is `libxldripper.a`. Its CMake target propagates the
 Foundation, IOKit, and CoreFoundation link dependencies.
@@ -321,6 +321,13 @@ obtain or set the initial speed prevents streaming. A later speed-control
 failure can accompany complete PCM. A difference between requested and
 reported speed alone does not set `speed_errno` or fail extraction.
 
+During restoration, two consecutive readings at the original setting
+allow the library to skip the write. For rounded whole-speed reports
+such as 2822 or 2823 kB/s (16×), it requests the corresponding drive
+step first. It retries with the higher raw value only if all three
+subsequent readings fall below the original. A failed readback during
+restoration does not itself set `speed_errno`.
+
 ### 6.5 `xld_ripper_progress`
 
 | Member | Type | Offset | Meaning |
@@ -398,7 +405,7 @@ const char *xld_ripper_version(void);
 ```
 
 **Returns.** A non-null pointer to the library's null-terminated release
-string in `major.minor.patch` form, `"0.1.2"` for this release. The storage
+string in `major.minor.patch` form, `"0.1.3"` for this release. The storage
 belongs to the library. It shall be treated as read-only and is valid while
 the library is loaded.
 

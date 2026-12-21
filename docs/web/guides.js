@@ -14,6 +14,7 @@ const guides = [
                 code: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBXLDRIPPER_BUILD_CLI=ON
 cmake --build build --parallel
 cmake --install build --prefix "$PWD/_install"
+_install/bin/xld-rip --version
 _install/bin/xld-rip devices`,
             },
             {
@@ -165,6 +166,15 @@ int main(int argc, char **argv)
 cc -std=c11 stream_pcm.c -I"$prefix/include" -L"$prefix/lib" \\
   -lxldripper -Wl,-rpath,"$prefix/lib" -o stream_pcm
 ./stream_pcm /dev/disk4 > track01.pcm`,
+            },
+            {
+                title: ["Request a soft speed limit with the CLI", "用命令行请求软限速"],
+                text: [
+                    "Use the media path from `devices`. The drive may choose a speed above or below 4×. After extraction or cancellation the library tries to restore the previous setting. Omit `--speed` to leave the drive speed unchanged.",
+                    "请使用 `devices` 列出的介质路径。光驱实际选择的档位可能高于或低于 4×。提取结束或取消后，库会尝试恢复原速度。省略 `--speed` 可保持光驱速度不变。",
+                ],
+                language: "Shell",
+                code: `_install/bin/xld-rip rip --device /dev/disk4 --track 1 --speed 4 --output track01-4x.pcm`,
             },
         ],
         related: ["xld_ripper_extract_track", "xld_ripper_pcm_callback", "xld_ripper_result", "media"],
