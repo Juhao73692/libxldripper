@@ -1,23 +1,21 @@
 # libxldripper
 
-`libxldripper` is a macOS library for extracting audio from physical CDs. It
-adapts the XLD Secure Ripper from X Lossless Decoder into a C API that streams
-CD audio as PCM and reports read diagnostics and checksums.
+libxldripper is a macOS library for reading audio from physical CDs with
+the XLD Secure Ripper. Its C interface exposes optical drive enumeration,
+disc and track layout, synchronous PCM extraction, read diagnostics, and
+local or online AccurateRip verification.
 
-- Enumerate optical drives and read the disc table of contents (TOC), track
-  boundaries, pregaps, and hidden track-one audio (HTOA).
-- Extract tracks in Secure or Burst mode. Secure mode supports optional C2
-  error pointers. Set a drive read offset or opt into drive speed control.
-- Calculate CRC32 with and without zero samples and AccurateRip v1 and v2
-  signatures. Check signatures against local dBAR records or query the official
-  AccurateRip database using XLD's lookup endpoint.
-- Monitor progress and request cancellation while a track is being read.
+Documentation covers release **0.1.2** and C ABI **0.1.0**. Read the
+English and Simplified Chinese API reference and examples in the
+[online documentation](https://juhao73692.github.io/libxldripper/).
+The [C interface specification](docs/api.md) defines the function
+contracts, binary layout, and checksum rules.
 
 ## Build and install
 
-Use macOS with the Xcode Command Line Tools or Xcode and CMake 3.20 or later.
-The default deployment target is macOS 11.0. Reading discs requires a macOS
-compatible optical drive.
+Build with CMake 3.20 or later and the Xcode Command Line Tools or Xcode.
+The default deployment target is macOS 11.0. Physical extraction
+requires a macOS-compatible optical drive.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -25,34 +23,37 @@ cmake --build build --parallel
 cmake --install build --prefix "$PWD/_install"
 ```
 
-The default layout is relative to the installation prefix:
+| Build setting | Default | Effect |
+| --- | --- | --- |
+| `CMAKE_OSX_DEPLOYMENT_TARGET` | `11.0` | Minimum macOS version. |
+| `CMAKE_OSX_ARCHITECTURES` | Toolchain default | Select `arm64`, `x86_64`, or `'arm64;x86_64'` for a universal build. |
+| `LIBXLDRIPPER_BUILD_STATIC` | `ON` | Include the static library. |
+| `LIBXLDRIPPER_BUILD_CLI` | `OFF` | Build and install `xld-rip`. |
 
-| Path | Contents |
+| Installed path with default directory settings | Contents |
 | --- | --- |
-| `lib/` | Versioned dylib, `libxldripper.dylib` symlink, and `libxldripper.a` |
-| `include/xld/` | Public C header and generated ABI version header |
-| `lib/cmake/libxldripper/` | CMake package |
-| `share/libxldripper/` | README and license |
-| `bin/xld-rip` | Optional command-line tool |
+| `lib/libxldripper.dylib` | Link name for the shared library. It points through the ABI-versioned name to the release-versioned file. |
+| `lib/libxldripper.a` | Static archive when enabled. |
+| `include/xld/` | `ripper.h` and the generated `ripper_version.h`. |
+| `lib/cmake/libxldripper/` | CMake package and imported targets. |
+| `share/libxldripper/` | README, license, and `docs/api.md`. |
+| `bin/xld-rip` | Command-line tool when enabled. |
 
-Configure with `-DLIBXLDRIPPER_BUILD_STATIC=OFF` for a shared-only build or
-`-DCMAKE_OSX_ARCHITECTURES='arm64;x86_64'` for universal binaries.
+## Link and call the library
 
-## Link the library
-
-Set `CMAKE_PREFIX_PATH` to the installation prefix when configuring your
-application. Link `libxldripper::ripper` for the shared library or
-`libxldripper::ripper-static` for the static library. The static target also
-links the required macOS frameworks.
+Set `CMAKE_PREFIX_PATH` to the installation prefix when configuring the
+consumer. The shared target is `libxldripper::ripper`. The optional static
+target is `libxldripper::ripper-static`, which propagates the macOS framework
+dependencies.
 
 ```cmake
-find_package(libxldripper 0.1.0 CONFIG REQUIRED)
+find_package(libxldripper 0.1.2 CONFIG REQUIRED)
 add_executable(rip_stdout rip_stdout.c)
 target_link_libraries(rip_stdout PRIVATE libxldripper::ripper)
 ```
 
-You can also compile the [C example](examples/rip_stdout.c) directly. Use a
-media path from the device list in place of `/dev/disk4`.
+From the source tree, compile the C example and supply a current media
+path from `xld-rip devices` or `xld_ripper_device_list_create`.
 
 ```sh
 prefix="$PWD/_install"
@@ -61,33 +62,14 @@ cc examples/rip_stdout.c -I"$prefix/include" -L"$prefix/lib" \
 build/rip_stdout /dev/disk4 1 > track01.pcm
 ```
 
-## Use the C API
-
-See [`<xld/ripper.h>`](include/xld/ripper.h) for public types, status codes, and
-ownership rules. Open a session using the current media path from
-`xld_ripper_device_list_create`, then use `xld_ripper_disc_get_info` and
-`xld_ripper_track_get_info` to inspect the TOC. The caller manages disc mounting,
-ejection, and exclusive access to each physical drive.
-
-`xld_ripper_api_version` returns the ABI as a packed integer with one byte per
-version component. `xld_ripper_version` returns the library release as a string.
-
-- `xld_ripper_options_init` defaults to Secure mode, C2 off, a read offset of
-  zero, a retry limit of 20, and the drive's current speed. Offsets are in
-  stereo PCM frames. Positive values read later on the disc. Samples shifted
-  outside the contiguous audio range are filled with zero.
-- `xld_ripper_extract_track` reads one track synchronously. Track numbers
-  start at 1, with 0 reserved for HTOA. The callback receives interleaved
-  signed 16-bit little-endian stereo PCM at 44.1 kHz. The buffer is valid for
-  the duration of the callback. Pass a null callback to compute checksums
-  without consuming PCM.
-- `xld_ripper_get_progress` and `xld_ripper_cancel` can run during extraction.
-  Cancellation takes effect between device reads. Use checksums when
-  `result.complete` is set. `XLD_RIPPER_DAMAGED` can accompany complete PCM
-  when the engine had to choose an unconfirmed sector.
-- `xld_ripper_session_set_accuraterip_data` copies and validates supplied dBAR
-  records against the disc TOC. The calling application manages metadata lookup
-  and audio file encoding.
+A typical caller opens the selected CD medium with
+`xld_ripper_session_open`, reads the TOC with `xld_ripper_disc_get_info`
+and `xld_ripper_track_get_info`, sets any extraction options, and calls
+`xld_ripper_extract_track` for each desired track. The callback receives
+signed 16-bit little-endian stereo PCM at 44,100 frames per second. A
+null callback computes the checksums while discarding the PCM. Inspect
+both the returned status and `result.complete` before using the result.
+Close the session after all calls using it return.
 
 ### Drive speed
 
@@ -101,89 +83,119 @@ After each extraction, including cancellation, the library tries to restore
 the previous drive setting. A zero `speed_errno` does not guarantee that
 the drive honored either request.
 
-### Online AccurateRip lookup
+### Online AccurateRip
 
-To look up the disc after reading its TOC, pass a copy of its
-`xld_ripper_disc_info` to `xld_ripper_accuraterip_query_start`. The lookup runs
-asynchronously with a 15-second timeout and uses the official HTTP endpoint
-and dBAR path from XLD. The request uses TOC-derived identifiers. Opening a
-session and extracting tracks work offline unless the caller starts a lookup.
+Pass the TOC snapshot to `xld_ripper_accuraterip_query_start` for an
+asynchronous query. On success, the completion callback receives
+validated dBAR bytes. Load them into an idle session with
+`xld_ripper_session_set_accuraterip_data`, or copy them before the
+callback returns. See the [query and data contract](docs/api.md#12-accuraterip-data-and-query-functions)
+for timing, cancellation, and ownership rules.
 
-Apps that enforce App Transport Security need a domain exception for
-`www.accuraterip.com` to use XLD's HTTP endpoint. Configure it in the host
-app's Info.plist under
-`NSAppTransportSecurity.NSExceptionDomains.www.accuraterip.com` with
+The initial service URL uses HTTP. If the host app enforces App
+Transport Security, configure a domain exception for
+`www.accuraterip.com` in its Info.plist under
+`NSAppTransportSecurity.NSExceptionDomains` with
 `NSExceptionAllowsInsecureHTTPLoads` enabled.
-
-On success, the background callback receives validated dBAR bytes. Load them
-into the session with `xld_ripper_session_set_accuraterip_data` before extraction,
-or copy them during the callback and load them later. If the disc changes, cancel
-the query and discard its result. Keep the callback context alive until
-completion, and free the query handle with `xld_ripper_accuraterip_query_free`.
-The callback distinguishes a missing disc (HTTP 404), network failure, invalid
-records, and cancellation.
 
 ## Optional command-line tool
 
-To build and install `xld-rip`, add `-DLIBXLDRIPPER_BUILD_CLI=ON` to the configure
-command above, then rebuild and install.
+Configure with `-DLIBXLDRIPPER_BUILD_CLI=ON` and build and install as
+above. `xld-rip --help` prints the command synopsis. `xld-rip --version`
+reports the library release and ABI versions.
+
+```text
+xld-rip devices
+xld-rip info [--device PATH] [--pregaps] [--probe-c2]
+xld-rip rip --track N [--output FILE|-] [options]
+xld-rip verify --track N [options]
+```
+
+`devices` prints the snapshot. `info` prints disc and track layout and
+optionally probes C2 or each eligible pregap. For `info`, `rip`, and
+`verify`, omitting `--device PATH` requires exactly one selectable CD
+medium. The command exits with status 1 if it cannot select a medium
+or open the requested path.
+
+| Option for `rip` and `verify` | Constraint and effect |
+| --- | --- |
+| `--device PATH` | Select a current whole CD media path. |
+| `--track N` | Required integer in `0..99`. Use a TOC audio track number or `0` for HTOA when present. |
+| `--offset FRAMES` | Integer in `-8192..8192`, in stereo PCM frames. Default `0`. |
+| `--retries N` | Secure retry limit in `0..100`. Default `20`. |
+| `--burst` | Select Burst mode. Secure is the default. |
+| `--c2` | Require C2 support. Requires Secure mode. |
+| `--speed X` | Enable speed control. `0` requests drive maximum, and `1..52` requests a soft limit in multiples of 1×. |
+| `--accuraterip FILE` | Load local dBAR records for this disc. |
+| `--accuraterip-online` | Look up dBAR records for this disc. Use at most one AccurateRip option. |
+
+`rip` writes raw PCM to standard output by default, or to a new file
+selected by `--output FILE`. It uses a temporary file and publishes the
+destination after a successful or complete damaged read, provided all
+output operations succeed and the extraction was uninterrupted. An
+existing destination causes a file publication error. Diagnostics go to
+standard error. `verify` writes progress and checksums to standard
+output without emitting PCM.
+
+Both commands continue after an online lookup returns
+`ACCURATERIP_NOT_FOUND` or `UNSUPPORTED`. Other online lookup errors
+stop `verify`. `rip` reports them and proceeds to extraction. A local
+dBAR load error stops either command.
+
+| Exit status | Meaning |
+| --- | --- |
+| `0` | Command succeeded and any required verification found an AccurateRip match. |
+| `1` | Runtime error or a damaged extraction. A damaged `rip` can still have published the complete PCM file. |
+| `2` | Command syntax or option error, or `verify` with an AccurateRip option completed successfully without a match. |
+| `128 + signal` | `rip` or `verify` recorded `SIGINT` or `SIGTERM` during extraction. |
 
 ```sh
-_install/bin/xld-rip devices
 _install/bin/xld-rip info --device /dev/disk4 --pregaps --probe-c2
 _install/bin/xld-rip rip --device /dev/disk4 --track 1 --output track01.pcm
 _install/bin/xld-rip verify --device /dev/disk4 --track 1 --accuraterip disc.dBAR.bin
 _install/bin/xld-rip verify --device /dev/disk4 --track 1 --accuraterip-online
 ```
 
-`rip` writes raw PCM. `verify` reads the track and prints its checksums and
-verification status. With an AccurateRip option, `verify` exits with status 2
-if the read succeeds without a match, including when the disc is missing from
-the database. A lookup error such as a timeout or invalid dBAR returns 1.
-`rip --accuraterip-online` reports lookup failures and still attempts to read
-the track. Run `xld-rip --help` for the full set of options.
-
 ## Release and ABI versions
 
-Set the release version with `project(... VERSION ...)` in `CMakeLists.txt`.
-It supplies the version reported by the library, the CLI, and the installed
-CMake package. Tag a release with its matching `v<version>` Git tag.
+`project(... VERSION ...)` in `CMakeLists.txt` defines the library and CLI
+release version, the installed CMake package version, and the shared
+library's current version. `xldripper_abi_version` in the same file defines
+its separate ABI version, shared library `SOVERSION`, and
+`XLD_RIPPER_API_VERSION` in the generated header.
 
-Set `xldripper_abi_version` in the same file when the ABI version changes.
-CMake uses it for the dylib's `SOVERSION` and generates `XLD_RIPPER_API_VERSION`
-for public headers and runtime ABI reporting.
-
-The release workflow runs on GitHub when a new `vMAJOR.MINOR.PATCH` tag is
-pushed. The tag must match the release version in CMake. Put a `## Changes`
-section in the tagged commit's message body:
+The release workflow runs on creation of a `vMAJOR.MINOR.PATCH` tag.
+The tag shall match the release version in CMake. The tagged commit's
+message body shall contain exactly one nonempty `## Changes` section.
 
 ```text
-release: v0.1.1
+release: vMAJOR.MINOR.PATCH
 
 ## Changes
 
 - Describe a user-visible change.
 ```
 
-The workflow stops if the section is missing or empty. It builds an Intel and
-an Apple Silicon `.pkg` for `/opt/libxldripper`, then publishes both installers
-with the changes from the commit. The installers are unsigned and not notarized.
+The workflow builds separate Intel and Apple Silicon `.pkg` installers
+for `/opt/libxldripper` and publishes both with the changes from the
+tagged commit. The installers are unsigned and have no notarization.
 
 ## License and attribution
 
 Original contributions to this repository are licensed under the [Open
-Software License 3.0](LICENSE) (`OSL-3.0`). The [upstream XLD project](https://sourceforge.net/projects/xld/)
-lists OSL-3.0 at the project level. The derived files retain their upstream
-copyright and attribution notices.
+Software License 3.0](LICENSE) (`OSL-3.0`). The derived files retain
+their upstream copyright and attribution notices. The upstream project
+lists OSL-3.0 at the project level. [X Lossless Decoder](https://sourceforge.net/projects/xld/)
 
 **Attribution Notice.** This project incorporates modified code from X Lossless
 Decoder (XLD), copyright 2006–2025 tmkk. The CDDA backend, ripper, Secure Ripper
 engine, track validator, AccurateRip lookup and record parser, and TOC identifier
-algorithm were adapted from XLD SVN revision 663 for use as a standalone library.
+algorithm were adapted for use as a standalone library. The 0.1.2 release
+incorporates updates through XLD SVN revision 663.
 
 ```sh
 svn checkout -r 663 https://svn.code.sf.net/p/xld/code/trunk/ xld-code
 ```
 
-The [AccurateRip third-party access terms](https://www.accuraterip.com/3rdparty-access.htm)
-apply separately to access to the AccurateRip database.
+Access to the AccurateRip database is governed separately by the service's
+[third-party access terms](https://www.accuraterip.com/3rdparty-access.htm).

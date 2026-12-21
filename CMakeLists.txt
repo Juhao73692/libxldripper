@@ -99,6 +99,7 @@ install(TARGETS ${install_targets} EXPORT libxldripperTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 install(FILES include/xld/ripper.h "${version_header}" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/xld")
 install(FILES README.md LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/libxldripper")
+install(FILES docs/api.md DESTINATION "${CMAKE_INSTALL_DATADIR}/libxldripper/docs")
 set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libxldripper")
 configure_package_config_file(cmake/libxldripperConfig.cmake.in libxldripperConfig.cmake
     INSTALL_DESTINATION "${package_dir}")
